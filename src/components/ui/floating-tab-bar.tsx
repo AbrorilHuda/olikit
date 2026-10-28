@@ -180,7 +180,7 @@ const styles = StyleSheet.create({
         shadowRadius: 22,
       },
       android: {
-        elevation: 8,
+        elevation: 0,
       },
       web: {
         boxShadow: '0 12px 32px rgba(0,0,0,0.28)',
@@ -212,12 +212,10 @@ const styles = StyleSheet.create({
   activeTabHighlight: {
     position: 'absolute',
     top: 0,
-    left: 4,
-    right: 4,
+    left: 8,
+    right: 8,
     height: 1,
     borderTopWidth: 1,
-    borderTopLeftRadius: Radius.tabBarActive,
-    borderTopRightRadius: Radius.tabBarActive,
   },
   tabLabel: {
     fontSize: 11,

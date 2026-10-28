@@ -120,13 +120,13 @@ export function GlassView({
             style={[
               styles.specularHighlight,
               {
+                left: Math.round(borderRadius * 0.45),
+                right: Math.round(borderRadius * 0.45),
                 borderTopColor: isModal
                   ? isDark
                     ? 'rgba(255, 255, 255, 0.35)'
                     : 'rgba(255, 255, 255, 0.90)'
                   : tokens.glassHighlight,
-                borderTopLeftRadius: Math.max(0, borderRadius - 1),
-                borderTopRightRadius: Math.max(0, borderRadius - 1),
               },
             ]}
           />
@@ -164,8 +164,6 @@ const styles = StyleSheet.create({
   specularHighlight: {
     position: 'absolute',
     top: 0,
-    left: 0,
-    right: 0,
     height: 1,
     borderTopWidth: 1,
     zIndex: 2,

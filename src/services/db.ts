@@ -296,6 +296,34 @@ export async function deleteOilChangeDb(id: string): Promise<void> {
   }
 }
 
+export async function updateOilChangeDb(
+  record: OilChangeRecord
+): Promise<void> {
+  try {
+    const db = await getDb();
+    await db.runAsync(
+      'UPDATE oil_change SET date = ?, odometer = ?, oil_brand = ?, price = ?, workshop = ?, includes_gear_oil = ?, is_estimate = ? WHERE id = ?',
+      record.date,
+      record.odometer,
+      record.oilBrand,
+      record.price,
+      record.workshop,
+      record.includesGearOil ? 1 : 0,
+      record.isEstimate ? 1 : 0,
+      record.id
+    );
+
+    // Check and update motorcycle max odometer if updated record has higher odometer
+    await db.runAsync(
+      'UPDATE motorcycle SET current_odometer = MAX(current_odometer, ?)',
+      record.odometer
+    );
+  } catch (error) {
+    console.warn('DB update oil change error:', error);
+  }
+}
+
+
 export async function updateMotorcycleDb(
   updates: Partial<Pick<Motorcycle, 'name' | 'year' | 'currentOdometer'>>
 ): Promise<void> {

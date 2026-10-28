@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import test, { describe } from 'node:test';
 
+import { getMotorcycleSpecs } from '../src/constants/motorcycles.ts';
 import {
   calculateDailyAverage,
+  calculateGearOilStatus,
   calculateOilStatus,
   validateNewOdometer,
 } from '../src/lib/oil.ts';
@@ -180,4 +182,78 @@ describe('Unit Tests: Logika Perhitungan Oli Vario 150 (src/lib/oil.ts)', () => 
     // Tanggal ganti adalah sekitar 33 hari ke depan (~19 November 2026), bukan 19 Oktober!
     assert.equal(res.tanggalGanti.getMonth(), 10); // November (0-indexed: 10)
   });
+
+  // 7. Kasus Status Oli Gardan (Gear Oil)
+  test('7. Kasus Oli Gardan: perhitungan sisa km dan status batas 8000 km', () => {
+    const mockRecords = [
+      {
+        id: 'oil-1',
+        date: '2026-10-01',
+        odometer: 42000,
+        oilBrand: 'AHM MPX2',
+        price: 65000,
+        workshop: 'AHASS',
+        includesGearOil: true,
+        isEstimate: false,
+      },
+      {
+        id: 'oil-2',
+        date: '2026-08-01',
+        odometer: 38000,
+        oilBrand: 'AHM MPX2',
+        price: 65000,
+        workshop: 'AHASS',
+        includesGearOil: false,
+        isEstimate: false,
+      },
+    ];
+
+    // Odo sekarang 44.000, terakhir ganti gardan di 42.000 -> terpakai 2.000 km, sisa 6.000 km (Aman)
+    const resAman = calculateGearOilStatus(44000, mockRecords, 8000);
+    assert.equal(resAman.hasRecord, true);
+    assert.equal(resAman.kmTerpakai, 2000);
+    assert.equal(resAman.sisaKm, 6000);
+    assert.equal(resAman.status, 'aman');
+    assert.equal(resAman.isOverdue, false);
+
+    // Odo sekarang 50.500, terakhir di 42.000 -> terpakai 8.500 km -> lewat 500 km (Segera ganti)
+    const resLewat = calculateGearOilStatus(50500, mockRecords, 8000);
+    assert.equal(resLewat.kmTerpakai, 8500);
+    assert.equal(resLewat.sisaKm, -500);
+    assert.equal(resLewat.isOverdue, true);
+    assert.equal(resLewat.overdueKm, 500);
+    assert.equal(resLewat.status, 'segera_ganti');
+  });
+
+  // 8. Kasus Database Spesifikasi Motor & Rekomendasi Oli
+  test('8. Kasus Spesifikasi Motor: pencocokan cerdas kapasitas dan oli yang tepat', () => {
+    // Vario 150
+    const vario = getMotorcycleSpecs('Honda Vario 150');
+    assert.equal(vario.brand, 'Honda');
+    assert.equal(vario.engineOilCapacity, '0.8 L');
+    assert.equal(vario.engineOilViscosity, 'SAE 10W-30');
+    assert.ok(vario.recommendedOils.includes('AHM MPX2'));
+
+    // Yamaha NMAX
+    const nmax = getMotorcycleSpecs('Yamaha NMAX 155');
+    assert.equal(nmax.brand, 'Yamaha');
+    assert.equal(nmax.engineOilCapacity, '0.9 L');
+    assert.equal(nmax.engineOilViscosity, 'SAE 10W-40');
+    assert.ok(nmax.recommendedOils.includes('Yamalube Super Matic'));
+
+    // Fuzzy input: "nmax" saja
+    const nmaxFuzzy = getMotorcycleSpecs('nmax');
+    assert.equal(nmaxFuzzy.name, 'Yamaha NMAX 155');
+
+    // BeAT
+    const beat = getMotorcycleSpecs('BeAT Street');
+    assert.equal(beat.engineOilCapacity, '0.65 L');
+
+    // Fallback motor kustom
+    const custom = getMotorcycleSpecs('Motor Rakitan');
+    assert.ok(custom.engineOilCapacity);
+    assert.ok(custom.recommendedOils.length > 0);
+  });
 });
+
+

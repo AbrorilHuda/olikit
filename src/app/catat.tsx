@@ -20,19 +20,21 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { DatePickerModal } from '@/components/modals/date-picker-modal';
 import { BackgroundGlow } from '@/components/ui/background-glow';
 import { GlassView } from '@/components/ui/glass-view';
 import { MainButton } from '@/components/ui/main-button';
+import { getMotorcycleSpecs } from '@/constants/motorcycles';
 import { Radius, Spacing, useAppTheme } from '@/constants/theme';
 import { useOil } from '@/context/oil-context';
 import { formatDateIndo, formatLocalDateToYMD } from '@/utils/format';
 
-const POPULAR_OILS = [
+const GENERIC_POPULAR_OILS = [
   'AHM MPX2',
   'AHM SPX2',
+  'Yamalube Matic',
   'Castrol Power1',
   'Shell Advance',
   'Motul Scooter',
@@ -42,6 +44,22 @@ export default function CatatScreen() {
   const { tokens, isDark } = useAppTheme();
   const { motorcycle, addOilChange } = useOil();
   const router = useRouter();
+  const insets = useSafeAreaInsets();
+
+  const specs = React.useMemo(
+    () => getMotorcycleSpecs(motorcycle.name),
+    [motorcycle.name]
+  );
+
+  const availableOils = React.useMemo(() => {
+    const list = [...specs.recommendedOils];
+    for (const oil of GENERIC_POPULAR_OILS) {
+      if (!list.includes(oil)) {
+        list.push(oil);
+      }
+    }
+    return list;
+  }, [specs]);
 
   // State
   const [odometer, setOdometer] = useState<string>(
@@ -49,7 +67,9 @@ export default function CatatScreen() {
   );
   const [serviceDate, setServiceDate] = useState<Date>(new Date());
   const [showDatePicker, setShowDatePicker] = useState<boolean>(false);
-  const [oilBrand, setOilBrand] = useState<string>('AHM MPX2');
+  const [oilBrand, setOilBrand] = useState<string>(
+    specs.recommendedOils[0] || 'AHM MPX2'
+  );
   const [customBrand, setCustomBrand] = useState<string>('');
   const [price, setPrice] = useState<string>('65000');
   const [workshop, setWorkshop] = useState<string>('AHASS Cipete');
@@ -113,6 +133,11 @@ export default function CatatScreen() {
     }, 900);
   };
 
+  const bottomScrollPadding = Math.max(
+    Spacing.tabBarHeight + Spacing.tabBarBottom + 36,
+    insets.bottom + Spacing.tabBarHeight + 36
+  );
+
   return (
     <View style={styles.container}>
       <BackgroundGlow />
@@ -123,7 +148,10 @@ export default function CatatScreen() {
           style={styles.keyboardView}>
           <ScrollView
             showsVerticalScrollIndicator={false}
-            contentContainerStyle={styles.scrollContent}>
+            contentContainerStyle={[
+              styles.scrollContent,
+              { paddingBottom: bottomScrollPadding },
+            ]}>
             {/* Title Header */}
             <View style={styles.header}>
               <Text style={[styles.title, { color: tokens.text }]}>
@@ -279,17 +307,31 @@ export default function CatatScreen() {
 
               {/* Merek Oli Row */}
               <View style={[styles.brandSection, { borderBottomColor: tokens.separator }]}>
-                <View style={styles.rowLabelGroup}>
-                  <Wrench size={18} color={tokens.textMuted} />
-                  <Text style={[styles.rowLabel, { color: tokens.text }]}>
-                    Merek Oli
-                  </Text>
+                <View style={styles.brandTitleHeader}>
+                  <View style={styles.rowLabelGroup}>
+                    <Wrench size={18} color={tokens.textMuted} />
+                    <Text style={[styles.rowLabel, { color: tokens.text }]}>
+                      Merek Oli
+                    </Text>
+                  </View>
+                  <View
+                    style={[
+                      styles.brandSpecsPill,
+                      {
+                        backgroundColor: tokens.glassFillSubtle,
+                        borderColor: tokens.glassBorder,
+                      },
+                    ]}>
+                    <Text style={[styles.brandSpecsPillText, { color: tokens.accent }]}>
+                      {specs.engineOilCapacity} • {specs.engineOilViscosity}
+                    </Text>
+                  </View>
                 </View>
                 <ScrollView
                   horizontal
                   showsHorizontalScrollIndicator={false}
                   contentContainerStyle={styles.brandChipsRow}>
-                  {POPULAR_OILS.map((brand) => {
+                  {availableOils.map((brand) => {
                     const isSelected = oilBrand === brand;
                     return (
                       <Pressable
@@ -530,9 +572,9 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   title: {
-    fontSize: 32,
+    fontSize: 28,
     fontWeight: '600',
-    letterSpacing: -0.8,
+    letterSpacing: -0.7,
   },
   subtitle: {
     fontSize: 13,
@@ -556,15 +598,16 @@ const styles = StyleSheet.create({
     alignItems: 'baseline',
   },
   bigOdoText: {
-    fontSize: 52,
-    fontWeight: '300',
-    letterSpacing: -1.5,
-    minWidth: 160,
+    fontSize: 42,
+    fontWeight: '600',
+    letterSpacing: -1,
+    minWidth: 100,
+    flexShrink: 1,
     paddingVertical: 0,
   },
   bigOdoUnit: {
-    fontSize: 22,
-    fontWeight: '500',
+    fontSize: 20,
+    fontWeight: '600',
     marginLeft: 8,
   },
   quickSteps: {
@@ -667,6 +710,21 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     gap: 10,
   },
+  brandTitleHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  brandSpecsPill: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: Radius.chip,
+    borderWidth: 1,
+  },
+  brandSpecsPillText: {
+    fontSize: 11,
+    fontWeight: '600',
+  },
   brandChipsRow: {
     flexDirection: 'row',
     gap: 8,
@@ -695,6 +753,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
+    flex: 1,
+    justifyContent: 'flex-end',
+    marginLeft: 16,
   },
   rpPrefix: {
     fontSize: 15,
@@ -704,13 +765,14 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '600',
     textAlign: 'right',
-    minWidth: 90,
+    minWidth: 80,
   },
   textInputRight: {
     fontSize: 15,
     fontWeight: '500',
     textAlign: 'right',
-    minWidth: 130,
+    flex: 1,
+    marginLeft: 16,
   },
   switchRow: {
     flexDirection: 'row',

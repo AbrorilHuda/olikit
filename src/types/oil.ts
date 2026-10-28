@@ -46,3 +46,18 @@ export interface CalculatedOilStatus {
   overdueKm: number;
   isEstimate: boolean;
 }
+
+export interface GearOilStatus {
+  hasRecord: boolean;
+  lastOdometer: number;
+  lastDate: string | null;
+  limitKm: number;
+  kmTerpakai: number;
+  sisaKm: number;
+  persenSisa: number; // 0 to 100
+  status: StatusType;
+  statusLabel: string;
+  isOverdue: boolean;
+  overdueKm: number;
+}
+

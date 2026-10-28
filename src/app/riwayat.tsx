@@ -1,5 +1,5 @@
 import * as Haptics from 'expo-haptics';
-import { Droplet, Trash2, X } from 'lucide-react-native';
+import { Droplet, Edit3, Share2, Trash2, X } from 'lucide-react-native';
 import React, { useState } from 'react';
 import {
   Alert,
@@ -11,23 +11,33 @@ import {
   Text,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { EditOilModal } from '@/components/modals/edit-oil-modal';
 import { BackgroundGlow } from '@/components/ui/background-glow';
 import { GlassView } from '@/components/ui/glass-view';
 import { StatTile } from '@/components/ui/stat-tile';
 import { Radius, Spacing, useAppTheme } from '@/constants/theme';
 import { useOil } from '@/context/oil-context';
 import { OilChangeRecord } from '@/types/oil';
+import { exportOilChangesToCsv, shareExportData } from '@/utils/export';
 import { formatDateIndo, formatKm, formatRupiah } from '@/utils/format';
 
 export default function RiwayatScreen() {
   const { tokens } = useAppTheme();
-  const { oilChanges, stats, deleteOilChange } = useOil();
+  const {
+    motorcycle,
+    oilChanges,
+    stats,
+    updateOilChange,
+    deleteOilChange,
+  } = useOil();
 
+  const insets = useSafeAreaInsets();
   const [selectedRecord, setSelectedRecord] = useState<OilChangeRecord | null>(
     null
   );
+  const [recordToEdit, setRecordToEdit] = useState<OilChangeRecord | null>(null);
 
   const handleOpenDetail = (record: OilChangeRecord) => {
     try {
@@ -65,6 +75,23 @@ export default function RiwayatScreen() {
     }
   };
 
+  const handleExportCsv = async () => {
+    try {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    } catch {}
+
+    const csvData = exportOilChangesToCsv(oilChanges, motorcycle.name);
+    await shareExportData(
+      `Riwayat-Oli-${motorcycle.name.replace(/\s+/g, '-')}`,
+      csvData
+    );
+  };
+
+  const bottomScrollPadding = Math.max(
+    Spacing.tabBarHeight + Spacing.tabBarBottom + 36,
+    insets.bottom + Spacing.tabBarHeight + 36
+  );
+
   return (
     <View style={styles.container}>
       <BackgroundGlow />
@@ -72,15 +99,39 @@ export default function RiwayatScreen() {
       <SafeAreaView edges={['top', 'left', 'right']} style={styles.safeArea}>
         <ScrollView
           showsVerticalScrollIndicator={false}
-          contentContainerStyle={styles.scrollContent}>
+          contentContainerStyle={[
+            styles.scrollContent,
+            { paddingBottom: bottomScrollPadding },
+          ]}>
           {/* Header */}
           <View style={styles.header}>
-            <Text style={[styles.title, { color: tokens.text }]}>
-              Riwayat Oli
-            </Text>
-            <Text style={[styles.subtitle, { color: tokens.textMuted }]}>
-              {oilChanges.length} catatan penggantian oli
-            </Text>
+            <View style={styles.headerTitleCol}>
+              <Text style={[styles.title, { color: tokens.text }]}>
+                Riwayat Oli
+              </Text>
+              <Text style={[styles.subtitle, { color: tokens.textMuted }]}>
+                {oilChanges.length} catatan penggantian oli
+              </Text>
+            </View>
+
+            {oilChanges.length > 0 && (
+              <Pressable
+                onPress={handleExportCsv}
+                accessibilityLabel="Ekspor Riwayat"
+                style={({ pressed }) => [
+                  styles.exportBtn,
+                  {
+                    backgroundColor: tokens.glassFill,
+                    borderColor: tokens.glassBorder,
+                  },
+                  pressed && { opacity: 0.7 },
+                ]}>
+                <Share2 size={15} color={tokens.text} strokeWidth={2} />
+                <Text style={[styles.exportBtnText, { color: tokens.text }]}>
+                  Ekspor CSV
+                </Text>
+              </Pressable>
+            )}
           </View>
 
           {/* Two Summary Stat Tiles */}
@@ -351,8 +402,29 @@ export default function RiwayatScreen() {
 
               <View style={styles.modalActions}>
                 <Pressable
+                  onPress={() => {
+                    const target = selectedRecord;
+                    setSelectedRecord(null);
+                    setRecordToEdit(target);
+                  }}
+                  style={[
+                    styles.actionBtn,
+                    styles.editBtn,
+                    {
+                      backgroundColor: tokens.glassFill,
+                      borderColor: tokens.glassBorder,
+                    },
+                  ]}>
+                  <Edit3 size={16} color={tokens.text} />
+                  <Text style={[styles.actionBtnText, { color: tokens.text }]}>
+                    Edit Catatan
+                  </Text>
+                </Pressable>
+
+                <Pressable
                   onPress={() => handleDelete(selectedRecord.id)}
                   style={[
+                    styles.actionBtn,
                     styles.deleteBtn,
                     {
                       backgroundColor: tokens.statusSegeraGantiFill,
@@ -362,10 +434,10 @@ export default function RiwayatScreen() {
                   <Trash2 size={16} color={tokens.statusSegeraGantiText} />
                   <Text
                     style={[
-                      styles.deleteBtnText,
+                      styles.actionBtnText,
                       { color: tokens.statusSegeraGantiText },
                     ]}>
-                    Hapus Catatan
+                    Hapus
                   </Text>
                 </Pressable>
               </View>
@@ -373,6 +445,16 @@ export default function RiwayatScreen() {
           </View>
         </Modal>
       )}
+
+      {/* Edit Oil Modal */}
+      <EditOilModal
+        visible={!!recordToEdit}
+        record={recordToEdit}
+        onClose={() => setRecordToEdit(null)}
+        onSave={async (updated) => {
+          await updateOilChange(updated);
+        }}
+      />
     </View>
   );
 }
@@ -395,13 +477,33 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
   },
   header: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
     marginBottom: 4,
     paddingVertical: 4,
   },
-  title: {
-    fontSize: 32,
+  headerTitleCol: {
+    flex: 1,
+    paddingRight: 12,
+  },
+  exportBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: Radius.chip,
+    borderWidth: 1,
+  },
+  exportBtnText: {
+    fontSize: 12,
     fontWeight: '600',
-    letterSpacing: -0.8,
+  },
+  title: {
+    fontSize: 28,
+    fontWeight: '600',
+    letterSpacing: -0.7,
   },
   subtitle: {
     fontSize: 13,
@@ -448,6 +550,7 @@ const styles = StyleSheet.create({
   },
   detailsCol: {
     flex: 1,
+    paddingRight: 10,
     gap: 3,
   },
   dateRow: {
@@ -582,8 +685,11 @@ const styles = StyleSheet.create({
   },
   modalActions: {
     width: '100%',
+    flexDirection: 'row',
+    gap: 10,
   },
-  deleteBtn: {
+  actionBtn: {
+    flex: 1,
     height: 48,
     borderRadius: Radius.chip,
     borderWidth: 1,
@@ -592,8 +698,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
   },
-  deleteBtnText: {
+  actionBtnText: {
     fontSize: 14,
     fontWeight: '600',
   },
+  editBtn: {},
+  deleteBtn: {},
 });

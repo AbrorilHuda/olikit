@@ -1,5 +1,5 @@
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 
 import { GlassView } from './glass-view';
@@ -10,9 +10,15 @@ import { formatDateIndo, formatNumberIndo } from '@/utils/format';
 
 interface OilRingCardProps {
   oilStatus: OilCalculationResult;
+  specsSubtitle?: string;
+  onPressSpecs?: () => void;
 }
 
-export function OilRingCard({ oilStatus }: OilRingCardProps) {
+export function OilRingCard({
+  oilStatus,
+  specsSubtitle,
+  onPressSpecs,
+}: OilRingCardProps) {
   const { tokens } = useAppTheme();
 
   const diameter = 220;
@@ -39,14 +45,23 @@ export function OilRingCard({ oilStatus }: OilRingCardProps) {
       contentStyle={styles.cardContent}>
       {/* Top Header Row */}
       <View style={styles.headerRow}>
-        <View style={styles.titleColumn}>
+        <Pressable
+          onPress={onPressSpecs}
+          disabled={!onPressSpecs}
+          style={({ pressed }) => [
+            styles.titleColumn,
+            onPressSpecs && pressed && { opacity: 0.7 },
+          ]}>
           <Text style={[styles.cardTitle, { color: tokens.text }]}>
             Oli Mesin
           </Text>
-          <Text style={[styles.cardSubtitle, { color: tokens.textMuted }]}>
-            Kapasitas 0.8L • SAE 10W-30
+          <Text
+            numberOfLines={1}
+            ellipsizeMode="tail"
+            style={[styles.cardSubtitle, { color: tokens.textMuted }]}>
+            {specsSubtitle || 'Kapasitas 0.8L • SAE 10W-30'}
           </Text>
-        </View>
+        </Pressable>
         <StatusChip
           status={oilStatus.status}
           label={oilStatus.statusLabel}
@@ -187,6 +202,8 @@ const styles = StyleSheet.create({
   },
   titleColumn: {
     gap: 2,
+    flex: 1,
+    paddingRight: 10,
   },
   cardTitle: {
     fontSize: 18,
@@ -215,10 +232,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   heroNumber: {
-    fontSize: 52,
-    fontWeight: '300',
-    letterSpacing: -2,
-    lineHeight: 56,
+    fontSize: 48,
+    fontWeight: '600',
+    letterSpacing: -1.2,
+    lineHeight: 52,
   },
   heroUnit: {
     fontSize: 14,

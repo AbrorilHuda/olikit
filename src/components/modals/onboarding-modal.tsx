@@ -27,9 +27,10 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { BackgroundGlow } from '../ui/background-glow';
 import { GlassView } from '../ui/glass-view';
 import { MainButton } from '../ui/main-button';
+import { POPULAR_MOTORCYCLES } from '@/constants/motorcycles';
 import { Radius, Spacing, useAppTheme } from '@/constants/theme';
-import { formatLocalDateToYMD, formatNumberIndo } from '@/utils/format';
 import { requestNotificationPermission } from '@/services/notifications';
+import { formatLocalDateToYMD, formatNumberIndo } from '@/utils/format';
 
 interface OnboardingModalProps {
   visible: boolean;
@@ -46,16 +47,7 @@ interface OnboardingModalProps {
   }) => void;
 }
 
-const COMMON_MOTORCYCLES = [
-  'Honda Vario 150',
-  'Honda Vario 125',
-  'Honda Vario 160',
-  'Honda BeAT',
-  'Honda Scoopy',
-  'Honda PCX 160',
-  'Yamaha NMAX',
-  'Yamaha Aerox',
-];
+const COMMON_MOTORCYCLES = POPULAR_MOTORCYCLES.map((m) => m.name);
 
 const COMMON_YEARS = [2018, 2020, 2021, 2022, 2023, 2024, 2025];
 

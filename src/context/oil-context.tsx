@@ -7,6 +7,7 @@ import React, {
 } from 'react';
 
 import {
+  calculateGearOilStatus,
   calculateOilStatus,
   OilCalculationResult,
   validateNewOdometer,
@@ -18,10 +19,12 @@ import {
   insertOilChangeDb,
   resetDatabaseClean,
   updateMotorcycleDb,
+  updateOilChangeDb,
   updateSettingsDb,
 } from '@/services/db';
 import { rescheduleNotifications } from '@/services/notifications';
 import {
+  GearOilStatus,
   Motorcycle,
   OdometerLog,
   OilChangeRecord,
@@ -34,6 +37,7 @@ interface OilContextType {
   odometerLogs: OdometerLog[];
   settings: Settings & { onboarded: boolean };
   oilStatus: OilCalculationResult;
+  gearOilStatus: GearOilStatus;
   stats: {
     averageInterval: number;
     totalCost: number;
@@ -43,6 +47,7 @@ interface OilContextType {
   addOilChange: (
     record: Omit<OilChangeRecord, 'id' | 'kmDelta'>
   ) => Promise<OilChangeRecord>;
+  updateOilChange: (record: OilChangeRecord) => Promise<void>;
   updateOdometer: (
     newOdometer: number
   ) => Promise<{ success: boolean; error?: string }>;
@@ -150,6 +155,15 @@ export function OilProvider({ children }: { children: React.ReactNode }) {
     });
   }, [sortedChanges, motorcycle.currentOdometer, settings, odometerLogs]);
 
+  // Reactive calculation of gear oil status
+  const gearOilStatus = useMemo<GearOilStatus>(() => {
+    return calculateGearOilStatus(
+      motorcycle.currentOdometer,
+      sortedChanges,
+      Math.max(5000, settings.limitKm * 2)
+    );
+  }, [sortedChanges, motorcycle.currentOdometer, settings.limitKm]);
+
   // Reschedule local notifications on data change
   useEffect(() => {
     if (!isLoading && settings.notificationsEnabled) {
@@ -227,6 +241,20 @@ export function OilProvider({ children }: { children: React.ReactNode }) {
     setOdometerLogs((prev) => [...prev, savedLog]);
 
     return { success: true };
+  };
+
+  // Update existing oil change record
+  const updateOilChange = async (record: OilChangeRecord): Promise<void> => {
+    await updateOilChangeDb(record);
+    setOilChanges((prev) =>
+      prev.map((item) => (item.id === record.id ? record : item))
+    );
+    if (record.odometer > motorcycle.currentOdometer) {
+      setMotorcycle((prev) => ({
+        ...prev,
+        currentOdometer: record.odometer,
+      }));
+    }
   };
 
   // Delete oil change
@@ -348,9 +376,11 @@ export function OilProvider({ children }: { children: React.ReactNode }) {
         odometerLogs,
         settings,
         oilStatus,
+        gearOilStatus,
         stats,
         isLoading,
         addOilChange,
+        updateOilChange,
         updateOdometer,
         deleteOilChange,
         updateMotorcycle,

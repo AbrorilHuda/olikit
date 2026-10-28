@@ -1,7 +1,7 @@
 import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
-import { Gauge, Plus, Settings as SettingsIcon } from 'lucide-react-native';
-import React, { useState } from 'react';
+import { ChevronRight, Gauge, Plus, Settings as SettingsIcon } from 'lucide-react-native';
+import React, { useMemo, useState } from 'react';
 import {
   Platform,
   Pressable,
@@ -10,26 +10,42 @@ import {
   Text,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { MotorSpecsModal } from '@/components/modals/motor-specs-modal';
 import { OnboardingModal } from '@/components/modals/onboarding-modal';
 import { SettingsModal } from '@/components/modals/settings-modal';
 import { UpdateOdometerModal } from '@/components/modals/update-odometer-modal';
 import { BackgroundGlow } from '@/components/ui/background-glow';
+import { GearOilCard } from '@/components/ui/gear-oil-card';
 import { MainButton } from '@/components/ui/main-button';
 import { OilRingCard } from '@/components/ui/oil-ring';
 import { StatTile } from '@/components/ui/stat-tile';
+import { getMotorcycleSpecs } from '@/constants/motorcycles';
 import { Radius, Spacing, useAppTheme } from '@/constants/theme';
 import { useOil } from '@/context/oil-context';
 import { formatKm } from '@/utils/format';
 
 export default function HomeScreen() {
   const { tokens } = useAppTheme();
-  const { motorcycle, oilStatus, settings, completeOnboarding } = useOil();
+  const {
+    motorcycle,
+    oilStatus,
+    gearOilStatus,
+    settings,
+    completeOnboarding,
+  } = useOil();
   const router = useRouter();
+  const insets = useSafeAreaInsets();
 
   const [showSettings, setShowSettings] = useState(false);
   const [showUpdateOdo, setShowUpdateOdo] = useState(false);
+  const [showSpecsModal, setShowSpecsModal] = useState(false);
+
+  const specs = useMemo(
+    () => getMotorcycleSpecs(motorcycle.name),
+    [motorcycle.name]
+  );
 
   const handleOpenSettings = () => {
     try {
@@ -53,6 +69,11 @@ export default function HomeScreen() {
     router.push('/catat');
   };
 
+  const bottomScrollPadding = Math.max(
+    Spacing.tabBarHeight + Spacing.tabBarBottom + 36,
+    insets.bottom + Spacing.tabBarHeight + 36
+  );
+
   return (
     <View style={styles.container}>
       <BackgroundGlow />
@@ -60,22 +81,22 @@ export default function HomeScreen() {
       <SafeAreaView edges={['top', 'left', 'right']} style={styles.safeArea}>
         <ScrollView
           showsVerticalScrollIndicator={false}
-          contentContainerStyle={styles.scrollContent}>
+          contentContainerStyle={[
+            styles.scrollContent,
+            { paddingBottom: bottomScrollPadding },
+          ]}>
           {/* Header Row */}
           <View style={styles.header}>
-            <View>
-              <Text style={[styles.headerSubtitle, { color: tokens.textMuted }]}>
-                Motor saya
-              </Text>
-              <View style={styles.motorRow}>
-                <Text style={[styles.motorName, { color: tokens.text }]}>
-                  {motorcycle.name.replace('Honda ', '')}
+            <View style={styles.headerLeftCol}>
+              <View style={styles.headerSubRow}>
+                <Text style={[styles.headerSubtitle, { color: tokens.textMuted }]}>
+                  Motor saya
                 </Text>
                 <View
                   style={[
                     styles.yearBadge,
                     {
-                      backgroundColor: tokens.glassFill,
+                      backgroundColor: tokens.glassFillSubtle,
                       borderColor: tokens.glassBorder,
                     },
                   ]}>
@@ -84,11 +105,41 @@ export default function HomeScreen() {
                   </Text>
                 </View>
               </View>
+
+              <Pressable
+                onPress={() => setShowSpecsModal(true)}
+                accessibilityRole="button"
+                accessibilityLabel="Lihat spesifikasi pelumas motor"
+                style={({ pressed }) => [
+                  styles.motorRow,
+                  pressed && { opacity: 0.75 },
+                ]}>
+                <Text
+                  numberOfLines={1}
+                  ellipsizeMode="tail"
+                  style={[styles.motorName, { color: tokens.text }]}>
+                  {motorcycle.name.replace(/^(Honda|Yamaha|Suzuki|Vespa)\s+/i, '')}
+                </Text>
+                <View
+                  style={[
+                    styles.specsPill,
+                    {
+                      backgroundColor: tokens.glassFillSubtle,
+                      borderColor: tokens.glassBorder,
+                    },
+                  ]}>
+                  <Text style={[styles.specsPillText, { color: tokens.accent }]}>
+                    Spesifikasi
+                  </Text>
+                  <ChevronRight size={12} color={tokens.accent} strokeWidth={2.5} />
+                </View>
+              </Pressable>
             </View>
 
             {/* Settings button */}
             <Pressable
               onPress={handleOpenSettings}
+              accessibilityRole="button"
               accessibilityLabel="Pengaturan"
               style={({ pressed }) => [
                 styles.iconButton,
@@ -103,7 +154,14 @@ export default function HomeScreen() {
           </View>
 
           {/* Hero Ring Card */}
-          <OilRingCard oilStatus={oilStatus} />
+          <OilRingCard
+            oilStatus={oilStatus}
+            specsSubtitle={`Kapasitas ${specs.engineOilCapacity} • ${specs.engineOilViscosity}`}
+            onPressSpecs={() => setShowSpecsModal(true)}
+          />
+
+          {/* Gear Oil (Oli Gardan) Card */}
+          <GearOilCard gearOilStatus={gearOilStatus} />
 
           {/* Stat Tiles (Side-by-side) */}
           <View style={styles.statsRow}>
@@ -148,6 +206,14 @@ export default function HomeScreen() {
           </View>
         </ScrollView>
       </SafeAreaView>
+
+      {/* Motor Specs Modal */}
+      <MotorSpecsModal
+        visible={showSpecsModal}
+        specs={specs}
+        year={motorcycle.year}
+        onClose={() => setShowSpecsModal(false)}
+      />
 
       {/* Cek Odometer Modal */}
       <UpdateOdometerModal
@@ -194,11 +260,20 @@ const styles = StyleSheet.create({
     marginBottom: 6,
     paddingVertical: 4,
   },
+  headerLeftCol: {
+    flex: 1,
+    paddingRight: 12,
+  },
+  headerSubRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 2,
+  },
   headerSubtitle: {
     fontSize: 13,
     fontWeight: '500',
     letterSpacing: -0.2,
-    marginBottom: 2,
   },
   motorRow: {
     flexDirection: 'row',
@@ -206,13 +281,27 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   motorName: {
-    fontSize: 32,
+    fontSize: 28,
     fontWeight: '600',
-    letterSpacing: -0.8,
+    letterSpacing: -0.7,
+    flexShrink: 1,
+  },
+  specsPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: Radius.chip,
+    borderWidth: 1,
+  },
+  specsPillText: {
+    fontSize: 11,
+    fontWeight: '600',
   },
   yearBadge: {
-    paddingHorizontal: 9,
-    paddingVertical: 3,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
     borderRadius: Radius.chip,
     borderWidth: 1,
   },

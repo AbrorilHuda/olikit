@@ -1,5 +1,13 @@
 import * as Haptics from 'expo-haptics';
-import { Bell, BellRing, Check, Edit3, RotateCcw, X } from 'lucide-react-native';
+import {
+  Bell,
+  BellRing,
+  Check,
+  Edit3,
+  RotateCcw,
+  Share2,
+  X,
+} from 'lucide-react-native';
 import React, { useState } from 'react';
 import {
   Modal,
@@ -16,6 +24,7 @@ import { GlassView } from '../ui/glass-view';
 import { Radius, useAppTheme } from '@/constants/theme';
 import { useOil } from '@/context/oil-context';
 import { sendTestNotification } from '@/services/notifications';
+import { exportFullBackupJson, shareExportData } from '@/utils/export';
 import { formatNumberIndo } from '@/utils/format';
 
 interface SettingsModalProps {
@@ -29,6 +38,8 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
     settings,
     updateSettings,
     motorcycle,
+    oilChanges,
+    odometerLogs,
     updateMotorcycle,
     resetAllData,
   } = useOil();
@@ -136,6 +147,24 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
       // web ignore
     }
     updateSettings({ notificationsEnabled: val });
+  };
+
+  const handleBackupJson = async () => {
+    try {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    } catch {}
+
+    const jsonBackup = exportFullBackupJson({
+      motorcycle,
+      oilChanges,
+      odometerLogs,
+      settings,
+    });
+
+    await shareExportData(
+      `Backup-Olikit-${motorcycle.name.replace(/\s+/g, '-')}`,
+      jsonBackup
+    );
   };
 
   const handleResetClean = async () => {
@@ -572,11 +601,36 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
               )}
             </View>
 
-            {/* Reset Data */}
+            {/* Data Management & Backup */}
             <View style={styles.section}>
               <Text style={[styles.sectionTitle, { color: tokens.textMuted }]}>
-                PENGATURAN DATA
+                PENGATURAN DATA & CADANGAN
               </Text>
+
+              {/* Backup Button */}
+              <Pressable
+                onPress={handleBackupJson}
+                style={({ pressed }) => [
+                  styles.secondaryBtn,
+                  {
+                    backgroundColor: tokens.glassFill,
+                    borderColor: tokens.glassBorder,
+                    justifyContent: 'center',
+                    paddingVertical: 14,
+                    marginBottom: 10,
+                    opacity: pressed ? 0.7 : 1,
+                  },
+                ]}>
+                <Share2 size={16} color={tokens.text} />
+                <Text
+                  style={[
+                    styles.secondaryBtnText,
+                    { color: tokens.text, fontWeight: '600' },
+                  ]}>
+                  Cadangkan Data Lengkap (JSON)
+                </Text>
+              </Pressable>
+
               <Pressable
                 onPress={handleResetClean}
                 style={[

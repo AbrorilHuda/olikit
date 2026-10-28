@@ -1,4 +1,4 @@
-import type { StatusType } from '../types/oil';
+import type { GearOilStatus, OilChangeRecord, StatusType } from '../types/oil';
 
 export interface OdometerLogEntry {
   date: string | Date;
@@ -242,3 +242,84 @@ export function calculateOilStatus(
     isEstimate,
   };
 }
+
+/**
+ * Calculate Gear Oil (Oli Gardan) status based on last change with includesGearOil = true.
+ * Default interval: 8.000 km (standard skutik recommendation ~ 2x engine oil cycle).
+ */
+export function calculateGearOilStatus(
+  currentOdometer: number,
+  oilChanges: OilChangeRecord[] = [],
+  limitKm: number = 8000
+): GearOilStatus {
+  const sorted = [...oilChanges].sort(
+    (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()
+  );
+  const lastGearOilRecord = sorted.find((r) => r.includesGearOil);
+
+  if (!lastGearOilRecord) {
+    const earliestOdo = sorted.length > 0 ? sorted[sorted.length - 1].odometer : 0;
+    const kmTerpakai = Math.max(0, currentOdometer - earliestOdo);
+    const sisaKm = limitKm - kmTerpakai;
+    const isOverdue = sisaKm <= 0;
+    const overdueKm = sisaKm < 0 ? Math.abs(sisaKm) : 0;
+    const ratioKm = sisaKm / limitKm;
+    const persenSisa = Math.max(0, Math.min(100, Math.round(ratioKm * 100)));
+
+    let status: StatusType = 'aman';
+    let statusLabel = 'Aman';
+    if (sisaKm <= 0 || persenSisa < 10) {
+      status = 'segera_ganti';
+      statusLabel = 'Segera ganti';
+    } else if (persenSisa <= 30) {
+      status = 'mendekati';
+      statusLabel = 'Mendekati';
+    }
+
+    return {
+      hasRecord: false,
+      lastOdometer: earliestOdo,
+      lastDate: null,
+      limitKm,
+      kmTerpakai,
+      sisaKm,
+      persenSisa,
+      status,
+      statusLabel,
+      isOverdue,
+      overdueKm,
+    };
+  }
+
+  const kmTerpakai = Math.max(0, currentOdometer - lastGearOilRecord.odometer);
+  const sisaKm = limitKm - kmTerpakai;
+  const isOverdue = sisaKm <= 0;
+  const overdueKm = sisaKm < 0 ? Math.abs(sisaKm) : 0;
+  const ratioKm = sisaKm / limitKm;
+  const persenSisa = Math.max(0, Math.min(100, Math.round(ratioKm * 100)));
+
+  let status: StatusType = 'aman';
+  let statusLabel = 'Aman';
+  if (sisaKm <= 0 || persenSisa < 10) {
+    status = 'segera_ganti';
+    statusLabel = 'Segera ganti';
+  } else if (persenSisa <= 30) {
+    status = 'mendekati';
+    statusLabel = 'Mendekati';
+  }
+
+  return {
+    hasRecord: true,
+    lastOdometer: lastGearOilRecord.odometer,
+    lastDate: lastGearOilRecord.date,
+    limitKm,
+    kmTerpakai,
+    sisaKm,
+    persenSisa,
+    status,
+    statusLabel,
+    isOverdue,
+    overdueKm,
+  };
+}
+

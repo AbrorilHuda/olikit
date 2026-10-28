@@ -98,6 +98,7 @@ const styles = StyleSheet.create({
   },
   tile: {
     width: '100%',
+    flex: 1,
     minHeight: 96,
   },
   content: {
