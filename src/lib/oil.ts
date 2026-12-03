@@ -323,3 +323,94 @@ export function calculateGearOilStatus(
   };
 }
 
+export const ODOMETER_REMINDER_INTERVAL_DAYS = 7;
+
+export interface OdometerReminderSchedule {
+  lastUpdateDate: Date | null;
+  daysSinceLastUpdate: number | null;
+  isStale: boolean;
+  nextReminderDate: Date;
+  followUpReminderDate: Date;
+}
+
+/**
+ * Calculate the 1-week (7-day) odometer update reminder schedule based on the latest odometer log.
+ * - Anchored to the newest odometer log date, so merely opening the app does not reset the 7-day countdown.
+ * - Scheduled at 09:00 local time to avoid late-night notifications.
+ * - If 7+ days have already passed since the last odometer update, schedules for the next 09:00 AM slot.
+ * - Also computes a follow-up reminder 7 days after `nextReminderDate` in case the user doesn't open the app.
+ */
+export function getOdometerReminderSchedule(
+  odometerLogs: OdometerLogEntry[] = [],
+  now: Date = new Date(),
+  intervalDays: number = ODOMETER_REMINDER_INTERVAL_DAYS
+): OdometerReminderSchedule {
+  const MS_PER_DAY = 24 * 60 * 60 * 1000;
+
+  const setNineAM = (d: Date): Date => {
+    const target = new Date(d);
+    target.setHours(9, 0, 0, 0);
+    return target;
+  };
+
+  const getNextNineAM = (from: Date): Date => {
+    const candidate = setNineAM(from);
+    if (candidate.getTime() <= from.getTime()) {
+      candidate.setDate(candidate.getDate() + 1);
+    }
+    return candidate;
+  };
+
+  const startOfLocalDay = (d: Date): number =>
+    new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+
+  let lastUpdateDate: Date | null = null;
+  for (const log of odometerLogs) {
+    const parsed = parseDate(log.date);
+    if (!isNaN(parsed.getTime())) {
+      if (!lastUpdateDate || parsed.getTime() > lastUpdateDate.getTime()) {
+        lastUpdateDate = parsed;
+      }
+    }
+  }
+
+  let daysSinceLastUpdate: number | null = null;
+  let isStale = false;
+  let nextReminderDate: Date;
+
+  if (!lastUpdateDate) {
+    const fallback = new Date(now);
+    fallback.setDate(fallback.getDate() + intervalDays);
+    nextReminderDate = setNineAM(fallback);
+  } else {
+    daysSinceLastUpdate = Math.max(
+      0,
+      Math.floor((startOfLocalDay(now) - startOfLocalDay(lastUpdateDate)) / MS_PER_DAY)
+    );
+    isStale = daysSinceLastUpdate >= intervalDays;
+
+    const target = new Date(lastUpdateDate);
+    target.setDate(target.getDate() + intervalDays);
+    const targetNineAM = setNineAM(target);
+
+    if (targetNineAM.getTime() > now.getTime()) {
+      nextReminderDate = targetNineAM;
+    } else {
+      nextReminderDate = getNextNineAM(now);
+    }
+  }
+
+  const followUp = new Date(nextReminderDate);
+  followUp.setDate(followUp.getDate() + intervalDays);
+  const followUpReminderDate = setNineAM(followUp);
+
+  return {
+    lastUpdateDate,
+    daysSinceLastUpdate,
+    isStale,
+    nextReminderDate,
+    followUpReminderDate,
+  };
+}
+
+

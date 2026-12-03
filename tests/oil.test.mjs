@@ -6,6 +6,7 @@ import {
   calculateDailyAverage,
   calculateGearOilStatus,
   calculateOilStatus,
+  getOdometerReminderSchedule,
   validateNewOdometer,
 } from '../src/lib/oil.ts';
 
@@ -253,6 +254,56 @@ describe('Unit Tests: Logika Perhitungan Oli Vario 150 (src/lib/oil.ts)', () => 
     const custom = getMotorcycleSpecs('Motor Rakitan');
     assert.ok(custom.engineOilCapacity);
     assert.ok(custom.recommendedOils.length > 0);
+  });
+
+  // 9. Kasus Pengingat Odometer Mingguan (7 hari tanpa update odometer)
+  test('9. Kasus Pengingat Odometer: dijadwalkan 7 hari dari update terakhir pada pukul 09:00', () => {
+    // Hari ini 3 Des 2026 jam 10:00, terakhir update 1 Des 2026 (2 hari lalu)
+    const now = new Date(2026, 11, 3, 10, 0, 0);
+    const logs = [
+      { date: '2026-11-15', odometer: 40000 },
+      { date: '2026-12-01', odometer: 40300 },
+      { date: '2026-11-20', odometer: 40120 }, // out-of-order log
+    ];
+
+    const schedule = getOdometerReminderSchedule(logs, now);
+    assert.equal(schedule.isStale, false);
+    assert.equal(schedule.daysSinceLastUpdate, 2);
+    // Harus 7 hari setelah 1 Des -> 8 Des 2026 pukul 09:00
+    assert.equal(schedule.nextReminderDate.getFullYear(), 2026);
+    assert.equal(schedule.nextReminderDate.getMonth(), 11);
+    assert.equal(schedule.nextReminderDate.getDate(), 8);
+    assert.equal(schedule.nextReminderDate.getHours(), 9);
+    // Follow-up 7 hari setelahnya -> 15 Des 2026 pukul 09:00
+    assert.equal(schedule.followUpReminderDate.getDate(), 15);
+    assert.equal(schedule.followUpReminderDate.getHours(), 9);
+  });
+
+  test('10. Kasus Pengingat Odometer Terlambat (>= 7 hari belum update)', () => {
+    // Terakhir update 24 Nov 2026, sekarang 3 Des 2026 (9 hari lalu)
+    const logs = [{ date: '2026-11-24', odometer: 40000 }];
+
+    // Jika dicek pukul 14:00 (sudah lewat 09:00) -> jadwalkan besok 4 Des pukul 09:00
+    const afternoonNow = new Date(2026, 11, 3, 14, 0, 0);
+    const afternoonSchedule = getOdometerReminderSchedule(logs, afternoonNow);
+    assert.equal(afternoonSchedule.isStale, true);
+    assert.equal(afternoonSchedule.daysSinceLastUpdate, 9);
+    assert.equal(afternoonSchedule.nextReminderDate.getDate(), 4);
+    assert.equal(afternoonSchedule.nextReminderDate.getHours(), 9);
+
+    // Jika dicek pukul 07:30 (belum jam 09:00) -> jadwalkan hari ini 3 Des pukul 09:00
+    const morningNow = new Date(2026, 11, 3, 7, 30, 0);
+    const morningSchedule = getOdometerReminderSchedule(logs, morningNow);
+    assert.equal(morningSchedule.isStale, true);
+    assert.equal(morningSchedule.nextReminderDate.getDate(), 3);
+    assert.equal(morningSchedule.nextReminderDate.getHours(), 9);
+
+    // Log kosong -> fallback 7 hari dari hari ini
+    const emptySchedule = getOdometerReminderSchedule([], afternoonNow);
+    assert.equal(emptySchedule.lastUpdateDate, null);
+    assert.equal(emptySchedule.isStale, false);
+    assert.equal(emptySchedule.nextReminderDate.getDate(), 10);
+    assert.equal(emptySchedule.nextReminderDate.getHours(), 9);
   });
 });
 

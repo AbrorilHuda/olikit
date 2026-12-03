@@ -1,7 +1,7 @@
 import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
 import { ChevronRight, Gauge, Plus, Settings as SettingsIcon } from 'lucide-react-native';
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Platform,
   Pressable,
@@ -24,6 +24,7 @@ import { StatTile } from '@/components/ui/stat-tile';
 import { getMotorcycleSpecs } from '@/constants/motorcycles';
 import { Radius, Spacing, useAppTheme } from '@/constants/theme';
 import { useOil } from '@/context/oil-context';
+import { subscribeToOdometerReminderTap } from '@/services/notifications';
 import { formatKm } from '@/utils/format';
 
 export default function HomeScreen() {
@@ -32,6 +33,7 @@ export default function HomeScreen() {
     motorcycle,
     oilStatus,
     gearOilStatus,
+    odometerReminder,
     settings,
     completeOnboarding,
   } = useOil();
@@ -46,6 +48,14 @@ export default function HomeScreen() {
     () => getMotorcycleSpecs(motorcycle.name),
     [motorcycle.name]
   );
+
+  // Open Update Odometer modal when user taps the weekly odometer reminder notification
+  useEffect(() => {
+    if (!settings.onboarded) return;
+    return subscribeToOdometerReminderTap(() => {
+      setShowUpdateOdo(true);
+    });
+  }, [settings.onboarded]);
 
   const handleOpenSettings = () => {
     try {
@@ -168,7 +178,11 @@ export default function HomeScreen() {
             <StatTile
               label="Odometer"
               value={formatKm(motorcycle.currentOdometer)}
-              subValue="Cek & perbarui >"
+              subValue={
+                odometerReminder.isStale && odometerReminder.daysSinceLastUpdate !== null
+                  ? `Belum update ${odometerReminder.daysSinceLastUpdate} hari >`
+                  : 'Cek & perbarui >'
+              }
               icon={<Gauge size={16} color={tokens.textMuted} />}
               onPress={handleOpenCheckOdo}
             />

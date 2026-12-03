@@ -9,6 +9,8 @@ import React, {
 import {
   calculateGearOilStatus,
   calculateOilStatus,
+  getOdometerReminderSchedule,
+  OdometerReminderSchedule,
   OilCalculationResult,
   validateNewOdometer,
 } from '@/lib/oil';
@@ -38,6 +40,7 @@ interface OilContextType {
   settings: Settings & { onboarded: boolean };
   oilStatus: OilCalculationResult;
   gearOilStatus: GearOilStatus;
+  odometerReminder: OdometerReminderSchedule;
   stats: {
     averageInterval: number;
     totalCost: number;
@@ -164,12 +167,22 @@ export function OilProvider({ children }: { children: React.ReactNode }) {
     );
   }, [sortedChanges, motorcycle.currentOdometer, settings.limitKm]);
 
-  // Reschedule local notifications on data change
+  // Reactive calculation of weekly odometer reminder status
+  const odometerReminder = useMemo<OdometerReminderSchedule>(() => {
+    return getOdometerReminderSchedule(odometerLogs);
+  }, [odometerLogs]);
+
+  // Reschedule (or cancel) local notifications on data or settings change
   useEffect(() => {
-    if (!isLoading && settings.notificationsEnabled) {
-      rescheduleNotifications(oilStatus as any, settings, motorcycle.name);
+    if (!isLoading && settings.onboarded) {
+      rescheduleNotifications(
+        oilStatus as any,
+        settings,
+        motorcycle.name,
+        odometerLogs
+      );
     }
-  }, [oilStatus, settings, isLoading, motorcycle.name]);
+  }, [oilStatus, settings, isLoading, motorcycle.name, odometerLogs]);
 
   // Aggregate stats
   const stats = useMemo(() => {
@@ -377,6 +390,7 @@ export function OilProvider({ children }: { children: React.ReactNode }) {
         settings,
         oilStatus,
         gearOilStatus,
+        odometerReminder,
         stats,
         isLoading,
         addOilChange,

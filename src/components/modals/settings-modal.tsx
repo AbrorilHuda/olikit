@@ -23,9 +23,12 @@ import {
 import { GlassView } from '../ui/glass-view';
 import { Radius, useAppTheme } from '@/constants/theme';
 import { useOil } from '@/context/oil-context';
-import { sendTestNotification } from '@/services/notifications';
+import {
+  requestNotificationPermission,
+  sendTestNotification,
+} from '@/services/notifications';
 import { exportFullBackupJson, shareExportData } from '@/utils/export';
-import { formatNumberIndo } from '@/utils/format';
+import { formatDateIndo, formatNumberIndo } from '@/utils/format';
 
 interface SettingsModalProps {
   visible: boolean;
@@ -40,6 +43,7 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
     motorcycle,
     oilChanges,
     odometerLogs,
+    odometerReminder,
     updateMotorcycle,
     resetAllData,
   } = useOil();
@@ -140,11 +144,14 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
     updateSettings({ limitMonths: months });
   };
 
-  const handleToggleNotification = (val: boolean) => {
+  const handleToggleNotification = async (val: boolean) => {
     try {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     } catch {
       // web ignore
+    }
+    if (val) {
+      await requestNotificationPermission();
     }
     updateSettings({ notificationsEnabled: val });
   };
@@ -540,7 +547,7 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
                         styles.toggleSubtitle,
                         { color: tokens.textMuted },
                       ]}>
-                      Ingatkan saat sisa km &le; 300 km
+                      Batas oli & pengingat jika 1 minggu belum update odometer
                     </Text>
                   </View>
                 </View>
@@ -554,6 +561,13 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
                   thumbColor={isDark ? '#ffffff' : '#ffffff'}
                 />
               </View>
+
+              {settings.notificationsEnabled && (
+                <Text style={[styles.hintText, { color: tokens.textSubtle }]}>
+                  Pengingat odometer berikutnya:{' '}
+                  {formatDateIndo(odometerReminder.nextReminderDate)}, pukul 09:00
+                </Text>
+              )}
 
               {/* Test Notification Button */}
               <Pressable
