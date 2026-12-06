@@ -1,37 +1,24 @@
-import {
-  Column,
-  LinearProgressIndicator,
-  Row,
-  Spacer,
-  Text,
-} from '@expo/ui/jetpack-compose';
-import {
-  background,
-  fillMaxSize,
-  fillMaxWidth,
-  height,
-  padding,
-  paddingAll,
-} from '@expo/ui/jetpack-compose/modifiers';
-import { createWidget } from 'expo-widgets';
+import React from 'react';
+import { FlexWidget, TextWidget } from 'react-native-android-widget';
 
 import type { OilWidgetSnapshot } from '@/lib/oil';
 
-const OilStatusWidget = (props: Partial<OilWidgetSnapshot>) => {
-  'widget';
-
-  const motorName = props?.motorName ?? 'Olikit';
-  const status = props?.status ?? 'aman';
-  const statusLabel = props?.statusLabel ?? 'Aman';
-  const sisaKmDisplay = props?.sisaKmDisplay ?? 'Buka Olikit untuk mulai';
-  const odometerDisplay = props?.odometerDisplay ?? '0 km';
-  const persenSisa = typeof props?.persenSisa === 'number' ? props.persenSisa : 100;
+export function OilStatusWidget(props: Partial<OilWidgetSnapshot>) {
+  const motorName = props.motorName ?? 'Olikit';
+  const status = props.status ?? 'aman';
+  const statusLabel = props.statusLabel ?? 'Aman';
+  const sisaKmDisplay = props.sisaKmDisplay ?? 'Buka Olikit untuk mulai';
+  const odometerDisplay = props.odometerDisplay ?? '0 km';
+  const persenSisa =
+    typeof props.persenSisa === 'number'
+      ? Math.max(0, Math.min(100, Math.round(props.persenSisa)))
+      : 100;
   const progress =
-    typeof props?.progress === 'number'
+    typeof props.progress === 'number'
       ? Math.max(0, Math.min(1, props.progress))
       : 1;
-  const footerNote = props?.footerNote ?? 'Pantau jadwal ganti oli';
-  const isStaleOdometer = Boolean(props?.isStaleOdometer);
+  const footerNote = props.footerNote ?? 'Pantau jadwal ganti oli';
+  const isStaleOdometer = Boolean(props.isStaleOdometer);
 
   const statusColor =
     status === 'segera_ganti'
@@ -40,92 +27,163 @@ const OilStatusWidget = (props: Partial<OilWidgetSnapshot>) => {
         ? '#F59E0B'
         : '#10B981';
 
+  const statusBadgeBg =
+    status === 'segera_ganti'
+      ? '#3B181E'
+      : status === 'mendekati'
+        ? '#382A14'
+        : '#122E26';
+
   const footerColor = isStaleOdometer
     ? '#F59E0B'
     : status === 'segera_ganti'
       ? '#FCA5A5'
       : '#9CA3AF';
 
-  return (
-    <Column
-      verticalArrangement="spaceBetween"
-      modifiers={[fillMaxSize(), background('#11141B'), paddingAll(14)]}>
-      {/* Header: Motor name + Status badge */}
-      <Row
-        horizontalArrangement="spaceBetween"
-        verticalAlignment="center"
-        modifiers={[fillMaxWidth()]}>
-        <Text
-          color="#F3F4F6"
-          maxLines={1}
-          style={{ fontSize: 13, fontWeight: 'bold' }}>
-          {motorName}
-        </Text>
-        <Text
-          color={statusColor}
-          maxLines={1}
-          modifiers={[background('#1B202C'), padding(8, 3, 8, 3)]}
-          style={{ fontSize: 11, fontWeight: 'bold' }}>
-          {statusLabel}
-        </Text>
-      </Row>
+  const filledFlex = Math.max(progress > 0 ? 0.04 : 0, progress);
+  const emptyFlex = Math.max(0, 1 - filledFlex);
 
-      <Spacer modifiers={[height(6)]} />
+  return (
+    <FlexWidget
+      clickAction="OPEN_APP"
+      style={{
+        height: 'match_parent',
+        width: 'match_parent',
+        flexDirection: 'column',
+        justifyContent: 'space-between',
+        backgroundColor: '#11141B',
+        borderRadius: 20,
+        borderColor: '#232938',
+        borderWidth: 1,
+        padding: 14,
+      }}>
+      {/* Header: Motor name + Status badge */}
+      <FlexWidget
+        style={{
+          width: 'match_parent',
+          flexDirection: 'row',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+        }}>
+        <TextWidget
+          text={motorName}
+          maxLines={1}
+          truncate="END"
+          style={{
+            color: '#F3F4F6',
+            fontSize: 13,
+            fontWeight: '700',
+          }}
+        />
+        <FlexWidget
+          style={{
+            backgroundColor: statusBadgeBg,
+            borderRadius: 10,
+            paddingHorizontal: 8,
+            paddingVertical: 3,
+          }}>
+          <TextWidget
+            text={statusLabel}
+            maxLines={1}
+            style={{
+              color: statusColor,
+              fontSize: 11,
+              fontWeight: '700',
+            }}
+          />
+        </FlexWidget>
+      </FlexWidget>
 
       {/* Main metric: Remaining km & percentage */}
-      <Row
-        horizontalArrangement="spaceBetween"
-        verticalAlignment="bottom"
-        modifiers={[fillMaxWidth()]}>
-        <Text
-          color="#FFFFFF"
+      <FlexWidget
+        style={{
+          width: 'match_parent',
+          flexDirection: 'row',
+          justifyContent: 'space-between',
+          alignItems: 'flex-end',
+          marginTop: 6,
+          marginBottom: 6,
+        }}>
+        <TextWidget
+          text={sisaKmDisplay}
           maxLines={1}
-          style={{ fontSize: 19, fontWeight: 'bold' }}>
-          {sisaKmDisplay}
-        </Text>
-        <Text
-          color={statusColor}
+          truncate="END"
+          style={{
+            color: '#FFFFFF',
+            fontSize: 19,
+            fontWeight: '700',
+          }}
+        />
+        <TextWidget
+          text={`${persenSisa}%`}
           maxLines={1}
-          style={{ fontSize: 13, fontWeight: 'bold' }}>
-          {`${persenSisa}%`}
-        </Text>
-      </Row>
-
-      <Spacer modifiers={[height(6)]} />
+          style={{
+            color: statusColor,
+            fontSize: 13,
+            fontWeight: '700',
+          }}
+        />
+      </FlexWidget>
 
       {/* Progress bar */}
-      <LinearProgressIndicator
-        progress={progress}
-        color={statusColor}
-        trackColor="#252B3B"
-        modifiers={[fillMaxWidth(), height(6)]}
-      />
+      <FlexWidget
+        style={{
+          width: 'match_parent',
+          height: 7,
+          flexDirection: 'row',
+          backgroundColor: '#252B3B',
+          borderRadius: 4,
+          overflow: 'hidden',
+        }}>
+        {filledFlex > 0 ? (
+          <FlexWidget
+            style={{
+              flex: filledFlex,
+              height: 'match_parent',
+              backgroundColor: statusColor,
+              borderRadius: 4,
+            }}
+          />
+        ) : null}
+        {emptyFlex > 0 ? (
+          <FlexWidget
+            style={{
+              flex: emptyFlex,
+              height: 'match_parent',
+            }}
+          />
+        ) : null}
+      </FlexWidget>
 
-      <Spacer modifiers={[height(8)]} />
-
-      {/* Footer: Current odometer + estimate / stale reminder */}
-      <Row
-        horizontalArrangement="spaceBetween"
-        verticalAlignment="center"
-        modifiers={[fillMaxWidth()]}>
-        <Text
-          color="#9CA3AF"
+      {/* Footer: Current odometer + estimate / stale odometer note */}
+      <FlexWidget
+        style={{
+          width: 'match_parent',
+          flexDirection: 'row',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          marginTop: 8,
+        }}>
+        <TextWidget
+          text={`Odo ${odometerDisplay}`}
           maxLines={1}
-          style={{ fontSize: 11, fontWeight: '500' }}>
-          {`Odo ${odometerDisplay}`}
-        </Text>
-        <Text
-          color={footerColor}
+          style={{
+            color: '#9CA3AF',
+            fontSize: 11,
+            fontWeight: '500',
+          }}
+        />
+        <TextWidget
+          text={footerNote}
           maxLines={1}
-          style={{ fontSize: 11, fontWeight: '500' }}>
-          {footerNote}
-        </Text>
-      </Row>
-    </Column>
+          truncate="END"
+          style={{
+            color: footerColor,
+            fontSize: 11,
+            fontWeight: '500',
+          }}
+        />
+      </FlexWidget>
+    </FlexWidget>
   );
-};
-
-export default createWidget<Partial<OilWidgetSnapshot>>(
-  'OilStatusWidget',
-  OilStatusWidget
-);
+}

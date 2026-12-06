@@ -31,22 +31,19 @@
       ],
       "expo-sqlite",
       [
-        "expo-widgets",
+        "react-native-android-widget",
         {
-          "enableAndroid": true,
           "widgets": [
             {
               "name": "OilStatusWidget",
-              "displayName": "Status Oli Olikit",
+              "label": "Status Oli Olikit",
               "description": "Pantau sisa km oli, status oli, dan odometer motor langsung dari layar utama.",
-              "ios": null,
-              "android": {
-                "targetCellWidth": 4,
-                "targetCellHeight": 2,
-                "minWidth": 250,
-                "minHeight": 110,
-                "resizeMode": "both"
-              }
+              "minWidth": "250dp",
+              "minHeight": "110dp",
+              "targetCellWidth": 4,
+              "targetCellHeight": 2,
+              "resizeMode": "horizontal|vertical",
+              "updatePeriodMillis": 1800000
             }
           ]
         }
