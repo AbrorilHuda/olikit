@@ -25,6 +25,7 @@ import {
   updateSettingsDb,
 } from '@/services/db';
 import { rescheduleNotifications } from '@/services/notifications';
+import { syncOilStatusWidget } from '@/services/widget';
 import {
   GearOilStatus,
   Motorcycle,
@@ -183,6 +184,25 @@ export function OilProvider({ children }: { children: React.ReactNode }) {
       );
     }
   }, [oilStatus, settings, isLoading, motorcycle.name, odometerLogs]);
+
+  // Sync Android Home Screen Widget snapshot on data change
+  useEffect(() => {
+    if (!isLoading && settings.onboarded) {
+      syncOilStatusWidget({
+        motorName: motorcycle.name,
+        currentOdometer: motorcycle.currentOdometer,
+        oilStatus,
+        odometerReminder,
+      });
+    }
+  }, [
+    isLoading,
+    settings.onboarded,
+    motorcycle.name,
+    motorcycle.currentOdometer,
+    oilStatus,
+    odometerReminder,
+  ]);
 
   // Aggregate stats
   const stats = useMemo(() => {

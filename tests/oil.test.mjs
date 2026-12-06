@@ -3,6 +3,7 @@ import test, { describe } from 'node:test';
 
 import { getMotorcycleSpecs } from '../src/constants/motorcycles.ts';
 import {
+  buildOilWidgetSnapshot,
   calculateDailyAverage,
   calculateGearOilStatus,
   calculateOilStatus,
@@ -304,6 +305,54 @@ describe('Unit Tests: Logika Perhitungan Oli Vario 150 (src/lib/oil.ts)', () => 
     assert.equal(emptySchedule.isStale, false);
     assert.equal(emptySchedule.nextReminderDate.getDate(), 10);
     assert.equal(emptySchedule.nextReminderDate.getHours(), 9);
+  });
+
+  // 11. Kasus Snapshot Widget Android
+  test('11. Kasus Widget Android: format snapshot normal & saat odometer belum diperbarui >= 7 hari', () => {
+    const normalSnapshot = buildOilWidgetSnapshot({
+      motorName: 'Honda Vario 150',
+      currentOdometer: 40580,
+      oilStatus: {
+        status: 'aman',
+        statusLabel: 'Aman',
+        sisaKmDisplay: '3.420 km tersisa',
+        persenSisa: 86,
+        sisaHari: 30,
+        isOverdue: false,
+      },
+      odometerReminder: {
+        isStale: false,
+        daysSinceLastUpdate: 2,
+      },
+    });
+
+    assert.equal(normalSnapshot.motorName, 'Honda Vario 150');
+    assert.equal(normalSnapshot.status, 'aman');
+    assert.equal(normalSnapshot.persenSisa, 86);
+    assert.equal(normalSnapshot.progress, 0.86);
+    assert.match(normalSnapshot.odometerDisplay, /40\.580 km/);
+    assert.equal(normalSnapshot.footerNote, 'Est. 30 hari lagi');
+    assert.equal(normalSnapshot.isStaleOdometer, false);
+
+    const staleSnapshot = buildOilWidgetSnapshot({
+      motorName: 'Yamaha NMAX',
+      currentOdometer: 12000,
+      oilStatus: {
+        status: 'mendekati',
+        statusLabel: 'Mendekati',
+        sisaKmDisplay: '400 km tersisa',
+        persenSisa: 16,
+        sisaHari: 10,
+        isOverdue: false,
+      },
+      odometerReminder: {
+        isStale: true,
+        daysSinceLastUpdate: 9,
+      },
+    });
+
+    assert.equal(staleSnapshot.footerNote, 'Belum update odo 9 hari');
+    assert.equal(staleSnapshot.isStaleOdometer, true);
   });
 });
 

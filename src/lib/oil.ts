@@ -413,4 +413,58 @@ export function getOdometerReminderSchedule(
   };
 }
 
+export interface OilWidgetSnapshot {
+  motorName: string;
+  status: StatusType;
+  statusLabel: string;
+  sisaKmDisplay: string;
+  odometerDisplay: string;
+  persenSisa: number;
+  progress: number;
+  footerNote: string;
+  isStaleOdometer: boolean;
+}
+
+/**
+ * Build serializable snapshot props for the Android Home Screen Widget.
+ */
+export function buildOilWidgetSnapshot(params: {
+  motorName: string;
+  currentOdometer: number;
+  oilStatus: Pick<
+    OilCalculationResult,
+    'status' | 'statusLabel' | 'sisaKmDisplay' | 'persenSisa' | 'sisaHari' | 'isOverdue'
+  >;
+  odometerReminder: Pick<OdometerReminderSchedule, 'isStale' | 'daysSinceLastUpdate'>;
+}): OilWidgetSnapshot {
+  const { motorName, currentOdometer, oilStatus, odometerReminder } = params;
+  const clampedPercent = Math.max(0, Math.min(100, Math.round(oilStatus.persenSisa)));
+  const cleanName = motorName.trim() || 'Motor Saya';
+  const odometerDisplay = `${Math.max(0, Math.round(currentOdometer)).toLocaleString('id-ID')} km`;
+
+  let footerNote: string;
+  if (odometerReminder.isStale && odometerReminder.daysSinceLastUpdate !== null) {
+    footerNote = `Belum update odo ${odometerReminder.daysSinceLastUpdate} hari`;
+  } else if (oilStatus.isOverdue) {
+    footerNote = 'Segera ganti oli';
+  } else if (oilStatus.sisaHari > 0) {
+    footerNote = `Est. ${oilStatus.sisaHari} hari lagi`;
+  } else {
+    footerNote = 'Jadwal ganti oli tiba';
+  }
+
+  return {
+    motorName: cleanName,
+    status: oilStatus.status,
+    statusLabel: oilStatus.statusLabel,
+    sisaKmDisplay: oilStatus.sisaKmDisplay,
+    odometerDisplay,
+    persenSisa: clampedPercent,
+    progress: clampedPercent / 100,
+    footerNote,
+    isStaleOdometer: odometerReminder.isStale,
+  };
+}
+
+
 
