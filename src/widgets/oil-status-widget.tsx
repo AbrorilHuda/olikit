@@ -1,9 +1,12 @@
+'use no memo';
 import React from 'react';
 import { FlexWidget, TextWidget } from 'react-native-android-widget';
 
 import type { OilWidgetSnapshot } from '@/lib/oil';
 
 export function OilStatusWidget(props: Partial<OilWidgetSnapshot>) {
+  'use no memo';
+
   const motorName = props.motorName ?? 'Olikit';
   const status = props.status ?? 'aman';
   const statusLabel = props.statusLabel ?? 'Aman';
@@ -13,10 +16,6 @@ export function OilStatusWidget(props: Partial<OilWidgetSnapshot>) {
     typeof props.persenSisa === 'number'
       ? Math.max(0, Math.min(100, Math.round(props.persenSisa)))
       : 100;
-  const progress =
-    typeof props.progress === 'number'
-      ? Math.max(0, Math.min(1, props.progress))
-      : 1;
   const footerNote = props.footerNote ?? 'Pantau jadwal ganti oli';
   const isStaleOdometer = Boolean(props.isStaleOdometer);
 
@@ -40,8 +39,9 @@ export function OilStatusWidget(props: Partial<OilWidgetSnapshot>) {
       ? '#FCA5A5'
       : '#9CA3AF';
 
-  const filledFlex = Math.max(progress > 0 ? 0.04 : 0, progress);
-  const emptyFlex = Math.max(0, 1 - filledFlex);
+  // react-native-android-widget reads flex as an integer (props.getInt("weight"))
+  const filledWeight = persenSisa > 0 ? Math.max(4, persenSisa) : 0;
+  const emptyWeight = Math.max(0, 100 - filledWeight);
 
   return (
     <FlexWidget
@@ -135,20 +135,20 @@ export function OilStatusWidget(props: Partial<OilWidgetSnapshot>) {
           borderRadius: 4,
           overflow: 'hidden',
         }}>
-        {filledFlex > 0 ? (
+        {filledWeight > 0 ? (
           <FlexWidget
             style={{
-              flex: filledFlex,
+              flex: filledWeight,
               height: 'match_parent',
               backgroundColor: statusColor,
               borderRadius: 4,
             }}
           />
         ) : null}
-        {emptyFlex > 0 ? (
+        {emptyWeight > 0 ? (
           <FlexWidget
             style={{
-              flex: emptyFlex,
+              flex: emptyWeight,
               height: 'match_parent',
             }}
           />
